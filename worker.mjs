@@ -5,8 +5,16 @@ async function charts(request,key,ctx){
  const cache=caches.default, cached=await cache.match(request)
  if(cached)return cached
  const page=pages[key]
+ let data={}
+ try{
  const res=await fetch(page.startsWith('https')?page:'https://www.netflix.com/tudum/top10/'+page,{headers:{'Accept-Language':'en-US'},signal:AbortSignal.timeout(9000)})
- const data=parse(key,await res.text())
+ data=parse(key,await res.text())
+ }catch{}
+ if(key==='it'&&!data.items?.length){
+  const daily=parse('indiaDaily',await (await fetch(pages.daily,{signal:AbortSignal.timeout(9000)})).text())
+  const items=daily.movies.flatMap((movie,i)=>[movie,daily.shows[i]]).filter(Boolean).slice(0,10)
+  data={items,date:daily.date,mixed:true}
+ }
  if(!(data.items?.length||data.movies?.length))return json({},503)
  const reply=Response.json(data,{headers:{'Cache-Control':'public,max-age=3600'}})
  ctx.waitUntil(cache.put(request,reply.clone()))
@@ -42,6 +50,7 @@ async function stats(request,env){
 export default {
  async fetch(request,env,ctx){
   const {pathname,search}=new URL(request.url)
+  if(!pathname.startsWith('/api/'))return Response.redirect('https://reels-tv.pages.dev'+pathname+search,301)
   try{
    if(pathname.startsWith('/api/charts/')&&request.method==='GET'&&!search)return await charts(request,pathname.split('/')[3],ctx)
    if(pathname==='/api/event'){

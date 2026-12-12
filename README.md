@@ -1,6 +1,6 @@
 # Reel TV
 
-[Website](https://reels-tv.chanaka-withanage07.workers.dev) · [Download the Google TV APK](https://reels-tv.chanaka-withanage07.workers.dev/Reel-TV.apk) · [Private stats](https://reels-tv.chanaka-withanage07.workers.dev/admin)
+[Website](https://reels-tv.pages.dev) · [Download the Google TV APK](https://reels-tv.pages.dev/Reel-TV.apk) · [Private stats](https://reels-tv.pages.dev/admin)
 
 The responsive web client includes regional Netflix discovery, search, and a local My List. Movie and series searches open on the selected third-party site. Web playback and accounts are not hosted here. The Android TV app offers integrated controls, episode selection and local resume.
 
@@ -11,9 +11,9 @@ Transfer the APK to your Google TV and open it with a file manager, or run `adb 
 ## Deployment
 
 - Run `node test.mjs` with Node 23 or newer. Launch locally with Wrangler 4 after applying schema.sql to local D1.
-- For independent deployments create a new D1 database, set its ID in wrangler.toml, then run `npx wrangler d1 execute reels-tv-metrics --remote --file schema.sql`. Set a long random dashboard key using `npx wrangler secret put ADMIN_KEY`. Deploy using `npx wrangler deploy`. Set the reporting endpoint in android/Main.java to your own domain before compiling a fork.
+- For independent deployments create a new D1 database, set its ID in wrangler.toml, then run `npx wrangler d1 execute reels-tv-metrics --remote --file schema.sql`. Set a long random dashboard key using `npx wrangler secret put ADMIN_KEY`. Deploy the API using `npx wrangler deploy`. Deploy the public website with `cd pages && npx wrangler pages deploy ../public --project-name reels-tv --branch main`. The existing Worker redirects legacy web links to Pages. Set the reporting endpoint in android/Main.java to your own domain before compiling a fork.
 - Build the app with `cd android && bash build.sh` using Android SDK 34. The signing key is deliberately excluded. Keep your original key private for updates. Replace public/Reel-TV.apk with the signed output to distribute a new version.
-- Catalog requests use Netflix public country charts, Netflix Sri Lanka and What's on Netflix for US daily rankings. An included snapshot provides fallback titles when the upstream pages change or fail to load. The browser loads artwork from third-party CDNs.
+- Catalog requests use Netflix public country charts, Netflix India and What's on Netflix for US and Indian daily rankings. An included snapshot provides fallback titles when the upstream pages change or fail to load. The browser loads artwork from third-party CDNs.
 
 ## Analytics
 

@@ -1,0 +1,7 @@
+name = "reels-tv"
+pages_build_output_dir = "../public"
+compatibility_date = "2026-09-01"
+
+[[services]]
+binding = "BACKEND"
+service = "reels-tv"

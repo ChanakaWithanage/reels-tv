@@ -253,7 +253,7 @@ public class Main extends Activity {
    HttpURLConnection c=null;
    try{
     byte[] body=new JSONObject().put("device",token).put("kind",kind).put("client","tv").put("title",title.substring(0,Math.min(150,title.length()))).put("seconds",seconds).toString().getBytes("UTF-8");
-    c=(HttpURLConnection)new URL("https://reels-tv.chanaka-withanage07.workers.dev/api/event").openConnection();
+    c=(HttpURLConnection)new URL("https://reels-tv.pages.dev/api/event").openConnection();
     c.setInstanceFollowRedirects(false);c.setConnectTimeout(5000);c.setReadTimeout(5000);
     c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(body.length);c.setRequestProperty("Content-Type","application/json");
     try(OutputStream out=c.getOutputStream()){out.write(body);}

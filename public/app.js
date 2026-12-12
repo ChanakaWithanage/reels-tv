@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id),node=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e}
 function btn(text,fn,cls){const b=node('button',text,cls);b.onclick=fn;return b}
 const data=await fetch('/catalog.json').then(r=>r.json())
-let region=localStorage.region||'l',view='all',saved=JSON.parse(localStorage.list||'[]'),featured,slide=0
+let region=localStorage.region==='u'?'u':'i',view='all',saved=JSON.parse(localStorage.list||'[]'),featured,slide=0
 $('region').value=region
 const key=t=>t.replace(/: (Season \d+.*|Limited Series|Miniseries|Part \d+.*)$/i,'')
 function send(kind,title='',seconds=0){
@@ -49,23 +49,30 @@ function shelf(label,items,date='',rank=true){
  $('rows').append(head,row)
 }
 function render(){
- const m=data[region+'m'],s=data[region+'s'],lk=region==='l',country=lk?'Sri Lanka':'USA'
- const picks=(view==='shows'?s:view==='movies'||!lk?m:data.lk).items.slice(0,5)
+ const m=data[region+'m'],s=data[region+'s'],india=region==='i',country=india?'India':'USA'
+ const group=view==='shows'?s:view==='movies'||!india?m:data.it
+ const eligible=group.items.filter(t=>t.img)
+ const picks=(eligible.length?eligible:m.items).slice(0,5)
  featured=picks[slide]||picks[0]
- $('wall').src=featured.hero||featured.img
+ $('wall').src=featured.hero||featured.img||data.im.items[0].img
  $('title').textContent=featured.title;$('title').className=featured.title.length>15?'long':''
  $('about').textContent=featured.about||'Explore this week’s Netflix Top 10 in '+country+'.'
- $('kicker').textContent='Netflix  /  '+country+'   •   #'+(slide+1)+(featured.year?'   •   '+featured.year:'')
+ $('kicker').textContent='Netflix  /  '+country+(group.mixed?'   •   Trending':'   •   #'+(slide+1))+(featured.year?'   •   '+featured.year:'')
  $('find').onclick=()=>detail(featured);$('save').textContent=saveLabel(featured);$('save').onclick=()=>toggle(featured)
  $('dots').replaceChildren(...picks.map((t,i)=>{const b=btn('',()=>{slide=i;render()},slide===i?'current':'');b.setAttribute('aria-label',t.title);return b}))
  $('rows').replaceChildren()
  if(view==='saved'){shelf('My list',saved,'',false);if(!saved.length)$('rows').append(node('p','Save titles with + My list.','empty'));return}
- if(lk&&view==='all')shelf('Trending in Sri Lanka',data.lk.items,data.lk.date||'Netflix')
+ if(india&&view==='all')shelf('Trending in India',data.it.items,data.it.date||'Netflix',!data.it.mixed)
  if(view!=='shows')shelf('Top 10 movies · '+country,m.items,m.date)
  if(view!=='movies')shelf('Top 10 shows · '+country,s.items,s.date)
- if(!lk)for(const k of ['movies','shows'])if(view==='all'||view===k)shelf('Daily '+k+' · USA',data.daily[k],data.daily.date)
+ if(!india)for(const k of ['movies','shows'])if(view==='all'||view===k)shelf('Daily '+k+' · USA',data.daily[k],data.daily.date)
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelector('.on').classList.remove('on');b.classList.add('on');view=b.dataset.view;slide=0;render()})
 $('region').onchange=e=>{region=localStorage.region=e.target.value;slide=0;render()}
 render()
-Promise.allSettled(Object.keys(data).map(async k=>{const r=await fetch('/api/charts/'+k);if(r.ok){const d=await r.json();if((d.items||d.movies)?.length)data[k]=d}})).then(()=>{if(!scrollY&&!$('modal').open)render()})
+Promise.allSettled(Object.keys(data).map(async k=>{const r=await fetch('/api/charts/'+k);if(r.ok){const d=await r.json();if((d.items||d.movies)?.length){
+ if(d.mixed){
+  d.items=d.items.map(t=>all().find(x=>x.hero&&key(x.title)===key(t.title))||all().find(x=>x.img&&key(x.title)===key(t.title))||t)
+ }
+ data[k]=d
+ }}})).then(()=>{if(!scrollY&&!$('modal').open)render()})
