@@ -47,7 +47,7 @@ public class Main extends Activity {
   query.setOnEditorActionListener((v,a,e)->{search();return true;});row.addView(query,new LinearLayout.LayoutParams(0,dp(52),2));
   button(row,"Search",this::search);button(row,"Home",this::netflix);
   button(row,"Sri Lanka",()->charts(0));button(row,"USA",()->charts(1));
-  netflix();row.getChildAt(3).requestFocus();
+  privacy=button(row,"Privacy",this::settings);netflix();row.getChildAt(3).requestFocus();
  }
  String fetch(String url)throws Exception{
   HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
@@ -230,17 +230,64 @@ public class Main extends Activity {
    });
   }
  }
+ final ExecutorService reports=Executors.newSingleThreadExecutor();
+ boolean foreground;
+ long since;
+ Button privacy;
+ void settings(){
+  boolean enabled=getPreferences(0).getBoolean("analytics",false);
+  new AlertDialog.Builder(this).setTitle("Optional analytics · "+(enabled?"On":"Off"))
+   .setMessage("Share a random device ID, approximate country, active time and titles played with Reel TV for 30 days. No account required. Continue watching always stays on this TV.")
+   .setPositiveButton("Allow",(d,i)->{
+    if(!enabled){
+     getPreferences(0).edit().putBoolean("analytics",true).putString("anon",UUID.randomUUID().toString()).apply();
+     since=SystemClock.elapsedRealtime();report("visit","",0);
+    }
+   }).setNegativeButton("Turn off",(d,i)->getPreferences(0).edit().putBoolean("analytics",false).remove("anon").apply()).show();
+ }
+ void report(String kind,String title,int seconds){
+  String token=getPreferences(0).getString("anon","");
+  if(token.isEmpty()||reports.isShutdown())return;
+  reports.execute(()->{
+   if(!token.equals(getPreferences(0).getString("anon","")))return;
+   HttpURLConnection c=null;
+   try{
+    byte[] body=new JSONObject().put("device",token).put("kind",kind).put("client","tv").put("title",title.substring(0,Math.min(150,title.length()))).put("seconds",seconds).toString().getBytes("UTF-8");
+    c=(HttpURLConnection)new URL("https://reels-tv.chanaka-withanage07.workers.dev/api/event").openConnection();
+    c.setInstanceFollowRedirects(false);c.setConnectTimeout(5000);c.setReadTimeout(5000);
+    c.setRequestMethod("POST");c.setDoOutput(true);c.setFixedLengthStreamingMode(body.length);c.setRequestProperty("Content-Type","application/json");
+    try(OutputStream out=c.getOutputStream()){out.write(body);}
+    c.getResponseCode();
+   }catch(Exception ignored){}finally{if(c!=null)c.disconnect();}
+  });
+ }
+ void reportTime(){
+  long now=SystemClock.elapsedRealtime();
+  int elapsed=(int)((now-since)/1000);since=now;
+  if(elapsed>0&&elapsed<=60)report("active","",elapsed);
+ }
+ final Runnable heartbeat=new Runnable(){public void run(){
+  if(foreground){reportTime();root.postDelayed(this,30000);}
+ }};
  void track(WebView owner,String url){
   int resume=0;JSONArray old=history();
   for(int i=0;i<old.length();i++)if(url.equals(old.optJSONObject(i).optString("url")))resume=old.optJSONObject(i).optInt("seconds");
   final int seek=resume;
   owner.postDelayed(new Runnable(){
+   int last=-1,pending=0;String previous="";
    public void run(){
     if(web!=owner)return;
     owner.evaluateJavascript("(()=>{let v=[...document.querySelectorAll('video')].sort((a,b)=>b.clientWidth-a.clientWidth)[0];if(!v||!Number.isFinite(v.duration)||v.duration<60||v.readyState<1)return null;if(!v.reelSeek&&"+seek+">4&&v.currentTime<5&&v.duration>"+seek+"){v.reelSeek=true;v.currentTime="+seek+";return null}return [Math.floor(v.currentTime),Math.ceil(v.duration)]})()",r->{
      if(web!=owner)return;
      try{
       JSONArray a=new JSONArray(r);int seconds=a.getInt(0),duration=a.getInt(1);
+      String token=getPreferences(0).getString("anon","");
+      if(!foreground||!token.equals(previous)){pending=0;last=-1;}
+      if(foreground&&!token.isEmpty()&&last>=0&&seconds>last&&seconds-last<=6){
+       pending+=seconds-last;
+       if(pending>=8){report("watch",currentTitle,pending);pending=0;}
+      }
+      previous=token;last=foreground?seconds:-1;
       if(seconds>=4){
        JSONArray recent=history(),next=new JSONArray();
        if(seconds<duration*.97)next.put(new JSONObject().put("title",currentTitle).put("poster",currentArt).put("url",url).put("seconds",seconds).put("progress",100*seconds/duration));
@@ -600,7 +647,7 @@ public class Main extends Activity {
  public void onBackPressed(){
   if(full!=null)hide();else if(web!=null){int i=selected;close();if(i>=0)episodes(series.get(i).season);}else if(!browsing)netflix();else if(home.getScrollY()>0){home.scrollTo(0,0);((LinearLayout)list.getChildAt(0)).getChildAt(3).requestFocus();}else finish();
  }
- protected void onPause(){if(web!=null)web.onPause();super.onPause();}
- protected void onResume(){super.onResume();if(web!=null)web.onResume();}
- protected void onDestroy(){releaseShow();stopCatalog();epoch++;pictures.shutdownNow();pool.shutdownNow();if(web!=null)close();super.onDestroy();}
+ protected void onPause(){reportTime();foreground=false;root.removeCallbacks(heartbeat);if(web!=null)web.onPause();super.onPause();}
+ protected void onResume(){super.onResume();foreground=true;since=SystemClock.elapsedRealtime();report("visit","",0);root.postDelayed(heartbeat,30000);if(web!=null)web.onResume();}
+ protected void onDestroy(){reports.shutdown();releaseShow();stopCatalog();epoch++;pictures.shutdownNow();pool.shutdownNow();if(web!=null)close();super.onDestroy();}
 }
