@@ -1,0 +1,11 @@
+.wrangler/
+.dev.vars*
+.env*
+node_modules/
+*.jks
+*.keystore
+*.idsig
+android/out/
+android/*.apk
+android/classes.dex
+.DS_Store
