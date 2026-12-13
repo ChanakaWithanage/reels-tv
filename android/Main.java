@@ -45,7 +45,7 @@ public class Main extends Activity {
   TextView logo=text("R E E L",22,red);logo.setTypeface(null,1);row.addView(logo,dp(105),-2);
   query=new EditText(this);query.setHint("Search movies or shows");query.setTextSize(16);query.setSingleLine();query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
   query.setOnEditorActionListener((v,a,e)->{search();return true;});row.addView(query,new LinearLayout.LayoutParams(0,dp(52),2));
-  button(row,"Search",this::search);button(row,"Home",this::netflix);
+  button(row,"Search",this::search);button(row,"Home",this::netflix);button(row,"Cricket",this::sports);
   button(row,"Sri Lanka",()->charts(0));button(row,"USA",()->charts(1));
   privacy=button(row,"Privacy",this::settings);netflix();row.getChildAt(3).requestFocus();
  }
@@ -539,18 +539,130 @@ public class Main extends Activity {
   },600);
  }
  boolean automatic;
+ final String[] feeds={"Fox Cricket   ·   HD","Fox Cricket   ·   SD  540p","Willow   ·   HD","Willow   ·   SD","Willow 2   ·   HD","Willow 2   ·   SD","Willow Sports   ·   HD","Willow Sports   ·   SD"};
+ String feedUrl(int i){return "https://livextv.pro/watch/"+(i<2?"27496":"27493")+(i==0||i==2?"":"?s="+(i<2?i:i-2));}
+ boolean cricket,muted,paused;
+ TextView liveLoading;
+ void clearLiveLoading(){
+  if(liveLoading!=null){root.removeView(liveLoading);liveLoading=null;}
+ }
+ void liveLoading(){
+  clearLiveLoading();
+  liveLoading=text("LIVE    /    "+feeds[channel]+"\nConnecting…     OK for controls",19,-1);
+  liveLoading.setGravity(Gravity.CENTER);liveLoading.setBackgroundColor(dark);
+  root.addView(liveLoading,-1,-1);
+ }
+ int liveRun,channel,volume=100;
+ void sports(){
+  new AlertDialog.Builder(this).setTitle("Cricket   /   Live channels").setItems(feeds,(d,i)->{
+   muted=false;volume=100;channel=i;open(feedUrl(i));
+  }).show();
+ }
+ void tune(int i){
+  if(!cricket||web==null)return;
+  hide();liveRun++;paused=false;channel=i;liveLoading();web.loadUrl(feedUrl(i));toast(feeds[i]);
+ }
+ void liveControls(){
+  new AlertDialog.Builder(this).setTitle(feeds[channel]+"   /   "+(muted?"Muted":volume+"%"))
+  .setItems(new String[]{"Change feed or quality",muted?"Unmute":"Mute",paused?"Play":"Pause","Reload stream","Return home"},(d,i)->{
+   if(!cricket||web==null)return;
+   if(i==0)new AlertDialog.Builder(this).setTitle("Choose a feed").setSingleChoiceItems(feeds,channel,(a,k)->{a.dismiss();tune(k);}).show();
+   if(i==1)sound(0);
+   if(i==2)toggleLive();
+   if(i==3)tune(channel);
+   if(i==4)close();
+  }).show();
+ }
+ void liveCommand(String action){
+  if(web!=null&&cricket)web.evaluateJavascript("window.reelFrame?.contentWindow?.postMessage({reel:1,muted:"+muted+",volume:"+(volume/100.0)+",action:'"+action+"'},'https://taifood-blog.asia')",null);
+ }
+ void sound(int delta){
+  if(delta==0)muted=!muted;
+  else{volume=Math.min(100,Math.max(0,volume+delta));muted=volume==0;}
+  if(!muted&&volume==0)volume=10;
+  liveCommand("sound");toast(muted?"Muted":"Stream volume   "+volume+"%");
+ }
+ void toggleLive(){clearLiveLoading();paused=!paused;liveCommand(paused?"pause":"play");}
+ void setupLive(WebView v){
+  try(BufferedReader in=new BufferedReader(new InputStreamReader(getAssets().open("live.js"),"UTF-8"))){
+   StringBuilder js=new StringBuilder();String line;
+   while((line=in.readLine())!=null)js.append(line).append('\n');
+   if(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT))
+    androidx.webkit.WebViewCompat.addDocumentStartJavaScript(v,js.toString(),Collections.singleton("https://taifood-blog.asia"));
+  }catch(Exception|LinkageError e){android.util.Log.w("Reel","Stream controls unavailable: "+e.getClass().getSimpleName());}
+ }
+ void sportPage(WebView v){
+  int run=++liveRun;
+  v.postDelayed(new Runnable(){
+   int tries;
+   public void run(){
+    if(web!=v||!cricket||run!=liveRun)return;
+    String js="(()=>{if(location.origin!=='https://livextv.pro')return false;let f=[...document.querySelectorAll('iframe')].find(f=>f.src.startsWith('https://taifood-blog.asia/embed/247-')&&f.clientWidth>230);if(!f)return false;for(let a=f.parentElement;a;a=a.parentElement){a.style.setProperty('transform','none','important');a.style.setProperty('contain','none','important');a.style.setProperty('overflow','visible','important');a.style.setProperty('filter','none','important');a.style.setProperty('clip-path','none','important');a.style.setProperty('z-index','2147483647','important');for(let b of a.children)if(b!==f&&!b.contains(f))b.style.setProperty('visibility','hidden','important')}f.style.cssText='position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;visibility:visible!important;z-index:2147483647!important;border:0!important;pointer-events:auto!important';document.documentElement.style.setProperty('overflow','hidden','important');window.reelFrame=f;if(!window.reelListener){window.reelListener=true;addEventListener('message',e=>{if(e.origin==='https://taifood-blog.asia'&&e.source===window.reelFrame.contentWindow&&e.data?.reelStatus===1)window.reelState=e.data})}return true})()";
+    v.evaluateJavascript(js,r->{
+     if(web!=v||run!=liveRun)return;
+     if(!"true".equals(r)){if(++tries<35)v.postDelayed(this,500);else toast("No stream. Press OK to switch feeds.");return;}
+     watchLive(v,run);
+    });
+   }
+  },500);
+ }
+ void watchLive(WebView v,int run){
+  v.postDelayed(new Runnable(){
+   int ticks,stall;
+   double last=-1;
+   public void run(){
+    if(web!=v||run!=liveRun)return;
+    v.evaluateJavascript("(()=>{let f=window.reelFrame,s=window.reelState;return [document.elementFromPoint(innerWidth/2,innerHeight/2)===f,s?.time||0,s?.paused,s?.muted,s?.volume,s?.width,s?.buffer,s?.ready]})()",r->{
+     if(web!=v||run!=liveRun)return;
+     try{
+      JSONArray state=new JSONArray(r);double now=state.optDouble(1,0);
+      if(foreground&&!paused&&v.hasWindowFocus()){
+       ticks++;
+       if((ticks==4||ticks==8||ticks==13)&&now==0&&state.optBoolean(0)&&state.optBoolean(2,true)&&state.optInt(7,0)==0){
+        x=root.getWidth()/2;y=root.getHeight()/2;tap();
+       }
+       if(now>0||ticks>=15)clearLiveLoading();
+       if(ticks==21&&now==0){
+        if(channel%2==0){toast("Trying SD");tune(channel+1);return;}
+        toast("Stream unavailable • OK to switch feed");
+       }
+       if(ticks<=6||ticks%10==0)liveCommand("sound");
+       if(ticks%10==0||ticks==12)android.util.Log.i("Reel","Live [frame,time,paused,muted,volume,width,buffer,ready] "+r);
+       if(now>0&&Math.abs(now-last)<.05)stall++;else stall=0;
+       if(stall==5)liveCommand("play");
+       if(stall>=10&&channel%2==0){toast("Buffering • Switching to SD");tune(channel+1);return;}
+       if(stall==12)toast("Stream stalled • Press OK to change feed");
+       last=now;
+      }
+     }catch(Exception ignored){}
+     v.postDelayed(this,1200);
+    });
+   }
+  },1200);
+ }
  void open(String url){
+  cricket=feedUrl(channel).equals(url);paused=false;
   currentTitle=query.getText().toString().trim();currentArt=chosen.equalsIgnoreCase(currentTitle)?cover:"";
   selected=-1;previousFocus=getCurrentFocus();home.setVisibility(View.GONE);web=new WebView(this);root.addView(web);web.setBackgroundColor(dark);
   WebSettings cfg=web.getSettings();cfg.setJavaScriptEnabled(true);cfg.setDomStorageEnabled(true);cfg.setAllowFileAccess(false);cfg.setAllowContentAccess(false);cfg.setSupportMultipleWindows(true);cfg.setUseWideViewPort(true);cfg.setLoadWithOverviewMode(true);
+  final boolean sport=cricket;
+  if(sport){setupLive(web);cfg.setMediaPlaybackRequiresUserGesture(false);cfg.setJavaScriptCanOpenWindowsAutomatically(false);web.setKeepScreenOn(true);}
   web.setWebViewClient(new WebViewClient(){
+   public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+    String h=req.getUrl().getHost();
+    if(sport&&h!=null&&h.matches("(^|.*[.])(majorashoful|effectivecpmnetwork|doubleclick|googlesyndication|googletagmanager|llvpn)[.](com|net)"))
+     return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));
+    return null;
+   }
+   public void onPageFinished(WebView v,String url){if(sport&&web==v)sportPage(v);}
    public void onReceivedError(WebView v,WebResourceRequest req,WebResourceError error){
-    if(req.isForMainFrame()&&v==web){toast("Page failed to load. Press Back to choose another source.");android.util.Log.w("Reel","Page error "+error.getErrorCode());}
+    if(req.isForMainFrame()&&v==web){if(sport)clearLiveLoading();toast("Page failed to load. Press Back to choose another source.");android.util.Log.w("Reel","Page error "+error.getErrorCode());}
    }
    public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){
     Uri u=req.getUrl();String h=u.getHost();
     if(!"https".equals(u.getScheme())||h==null)return true;
     if(!req.isForMainFrame())return false;
+    if(sport)return !("livextv.pro".equals(h)&&("/watch/27493".equals(u.getPath())||"/watch/27496".equals(u.getPath())));
     return !(h.equals("cinejoy.pk")||h.endsWith(".cinejoy.pk")||h.equals("lookmovie2.to")||h.endsWith(".lookmovie2.to"));
    }
   });
@@ -563,6 +675,7 @@ public class Main extends Activity {
   });
   cursor=new View(this);GradientDrawable ring=box(0xbb00daa9,12);ring.setStroke(dp(2),-1);cursor.setBackground(ring);
   root.addView(cursor,dp(15),dp(15));x=root.getWidth()/2;y=root.getHeight()/2;point();
+  if(sport){cursor.setVisibility(View.INVISIBLE);liveLoading();}
   if(url==null||url.equals("trailer")){
    cfg.setMediaPlaybackRequiresUserGesture(false);
    web.loadDataWithBaseURL("file:///android_asset/","<body style='background:black;margin:0'><video style='width:100%;height:100%' autoplay controls src='"+(url==null?"check.mp4":"https://media.w3.org/2010/05/sintel/trailer.mp4")+"'></video></body>","text/html","UTF-8",null);
@@ -570,7 +683,7 @@ public class Main extends Activity {
    automatic=url.startsWith(look+"movies/view/")||url.startsWith(look+"shows/play/");
    if(automatic){cfg.setMediaPlaybackRequiresUserGesture(false);assist(web);}
    if(url.startsWith(cine+"watch/tv/")){cfg.setMediaPlaybackRequiresUserGesture(false);automatic=true;}
-   web.loadUrl(url);track(web,url);
+   web.loadUrl(url);if(!sport)track(web,url);
    if(url.startsWith(cine+"watch/tv/")){
     WebView owner=web;
     for(int delay=3000;delay<=42000;delay+=1500)owner.postDelayed(()->{
@@ -578,7 +691,7 @@ public class Main extends Activity {
     },delay);
    }
   }
-  toast("Arrows move • OK clicks • Hold OK for tools");
+  if(!sport)toast("Arrows move • OK clicks • Hold OK for tools");
  }
  void hide(){if(full!=null){root.removeView(full);full=null;WebChromeClient.CustomViewCallback cb=exit;exit=null;cb.onCustomViewHidden();}}
  Runnable fade=()->{if(cursor!=null)cursor.setVisibility(View.INVISIBLE);};
@@ -594,6 +707,7 @@ public class Main extends Activity {
    else if(web!=null)web.evaluateJavascript("(()=>{let v=document.querySelector('video');return v?[v.currentTime,v.paused,v.readyState]:null})()",state->{android.util.Log.i("Reel","Video [seconds, paused, ready] "+state);if(state.endsWith(",0]"))toast("Video not ready. Press Menu to reload or return to search.");});});
  }
  void menu(){
+  if(cricket){liveControls();return;}
   ArrayList<String> actions=new ArrayList<>(Arrays.asList("Play or pause","Back 10 seconds","Forward 10 seconds","Toggle subtitles","Quality and player settings","Reload page","Return to search"));
   if(selected>=0)actions.addAll(Arrays.asList("Seasons and episodes","Next episode","Previous episode"));
   new AlertDialog.Builder(this).setTitle(selected<0?"Reel   /   Playback":series.get(selected).name()).setItems(actions.toArray(new String[0]),(d,i)->{
@@ -615,6 +729,15 @@ public class Main extends Activity {
  public boolean dispatchKeyEvent(KeyEvent e){
   if(web==null)return super.dispatchKeyEvent(e);
   int k=e.getKeyCode(),n=e.getRepeatCount();boolean down=e.getAction()==0;
+  if(cricket&&(k==23||k==66||k==82||k==85||k==126||k==127||(k>=19&&k<=22))){
+   if(down&&n==0){
+    if(k==19||k==20)sound(k==19?10:-10);
+    else if(k==21||k==22)tune(channel^1);
+    else if(k==85||(k==126&&paused)||(k==127&&!paused))toggleLive();
+    else if(k==23||k==66||k==82)liveControls();
+   }
+   return true;
+  }
   if(down&&k!=19&&k!=24&&k!=25)automatic=false;
   if(selected>=0&&(k==87||k==88||k==166||k==167||k==19)){
    if(down&&n==0){if(k==19)seasons();else adjacent((k==87||k==166)?1:-1);}
@@ -641,11 +764,12 @@ public class Main extends Activity {
   return super.dispatchKeyEvent(e);
  }
  void close(){
+  cricket=false;liveRun++;clearLiveLoading();
   root.removeCallbacks(hold);root.removeCallbacks(fade);hide();root.removeView(cursor);cursor=null;
   root.removeView(web);web.destroy();web=null;home.setVisibility(View.VISIBLE);if(previousFocus==null||!previousFocus.requestFocus())query.requestFocus();previousFocus=null;if(browsing&&!isFinishing()&&!isDestroyed())netflix();
  }
  public void onBackPressed(){
-  if(full!=null)hide();else if(web!=null){int i=selected;close();if(i>=0)episodes(series.get(i).season);}else if(!browsing)netflix();else if(home.getScrollY()>0){home.scrollTo(0,0);((LinearLayout)list.getChildAt(0)).getChildAt(3).requestFocus();}else finish();
+  if(full!=null)hide();else if(web!=null){if(cricket){close();sports();return;}int i=selected;close();if(i>=0)episodes(series.get(i).season);}else if(!browsing)netflix();else if(home.getScrollY()>0){home.scrollTo(0,0);((LinearLayout)list.getChildAt(0)).getChildAt(3).requestFocus();}else finish();
  }
  protected void onPause(){reportTime();foreground=false;root.removeCallbacks(heartbeat);if(web!=null)web.onPause();super.onPause();}
  protected void onResume(){super.onResume();foreground=true;since=SystemClock.elapsedRealtime();report("visit","",0);root.postDelayed(heartbeat,30000);if(web!=null)web.onResume();}
