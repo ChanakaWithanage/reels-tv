@@ -18,3 +18,7 @@ Transfer the APK to your Google TV and open it with a file manager, or run `adb 
 ## Analytics
 
 Off by default. Use Privacy & analytics in the site footer or Privacy on Google TV to enable. D1 stores a random device ID per browser or installation, UTC date, country, platform and foreground seconds. A separate aggregate table holds watched seconds by title, source clicks by title and APK link clicks, without device IDs. No IP addresses are written to D1. Cloudflare uses the connecting address for country estimation and rate limiting. A daily scheduled task removes records older than 30 calendar days. Playback timing is sampled and may undercount short sessions. Counts are approximate client reports, not authenticated logins, verified downloads or billing data. The admin page requires the Worker secret for all data requests.
+
+## Cricket
+
+Open /cricket for Fox Cricket and Willow. Channel and quality are shareable using /cricket?channel=willow&quality=sd. The page does not load the third-party iframe until the viewer selects the embedded player. Playback, sound controls, ads and availability are provider-dependent. LiveXTV links open the corresponding channel in another tab. The Android TV APK has additional in-app controls.
