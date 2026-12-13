@@ -22,3 +22,7 @@ Off by default. Use Privacy & analytics in the site footer or Privacy on Google 
 ## Cricket
 
 Open /cricket for Fox Cricket and Willow. Channel and quality are shareable using /cricket?channel=willow&quality=sd. The page does not load the third-party iframe until the viewer selects the embedded player. Playback, sound controls, ads and availability are provider-dependent. LiveXTV links open the corresponding channel in another tab. The Android TV APK has additional in-app controls.
+
+## Discovery and search
+
+Edit source HTML in templates/ and run `node seo.mjs` to rebuild the public pages, sitemap and robots file. The four chart URLs include dated fallback lists. Cloudflare Pages middleware refreshes them from the chart Worker when available. The interactive site also requests live charts. Press / to search, then use arrows and Enter. Submit https://reels-tv.pages.dev/sitemap.xml in Search Console once ownership is verified.

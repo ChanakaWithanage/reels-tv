@@ -5,3 +5,9 @@
 /Reel-TV.apk
   Content-Type: application/vnd.android.package-archive
   Content-Disposition: attachment; filename="Reel-TV.apk"
+/admin
+  X-Robots-Tag: noindex, nofollow
+/Reel-TV.apk
+  X-Robots-Tag: noindex
+/catalog.json
+  X-Robots-Tag: noindex

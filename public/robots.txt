@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://reels-tv.pages.dev/sitemap.xml
